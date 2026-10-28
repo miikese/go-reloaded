@@ -156,3 +156,32 @@ func TestArticleBeforeH(t *testing.T) {
 		t.Errorf("got %q, expected %q", result, expected)
 	}
 }
+
+func TestCapNormalizesRemainingLetters(t *testing.T) {
+	for _, test := range []struct{ input, want string }{
+		{"hELLo (cap)", "Hello"},
+		{"éCOLE (cap)", "École"},
+		{"mIXED cASE (cap, 2)", "Mixed Case"},
+	} {
+		if got := ApplyCaseTransforms(test.input); got != test.want {
+			t.Errorf("ApplyCaseTransforms(%q) = %q, want %q", test.input, got, test.want)
+		}
+	}
+}
+
+func TestQuoteSpacingAndApostrophes(t *testing.T) {
+	for _, test := range []struct{ input, want string }{
+		{"'hello '", "'hello'"},
+		{"' hello'", "'hello'"},
+		{"' hello ' and ' world '", "'hello' and 'world'"},
+		{"don't say ' hello '", "don't say 'hello'"},
+		{"I'm reading ' it's useful '", "I'm reading 'it's useful'"},
+		{"students' books and ' notes '", "students' books and 'notes'"},
+		{"an unmatched ' quote", "an unmatched ' quote"},
+		{"'\tÉcole\t'", "'École'"},
+	} {
+		if got := FixQuotes(test.input); got != test.want {
+			t.Errorf("FixQuotes(%q) = %q, want %q", test.input, got, test.want)
+		}
+	}
+}

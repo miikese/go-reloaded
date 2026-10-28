@@ -77,11 +77,11 @@ func applyCase(word, command string) string {
 		// convert entire word to lowercase
 		return strings.ToLower(word)
 	case "cap":
-		// capitalize only the First letter of the word
+		// Capitalize the first letter and normalize the remaining letters.
 		if len(word) == 0 {
 			return word
 		}
-		runes := []rune(word)
+		runes := []rune(strings.ToLower(word))
 		runes[0] = unicode.ToUpper(runes[0])
 		return string(runes)
 	}
@@ -160,16 +160,39 @@ func FixPunctuation(text string) string {
 
 // FixQuotes removes spaces between single quotes and the words inside them
 func FixQuotes(text string) string {
-	// match a quote, spaces, content, spaces, closing quote
-	re := regexp.MustCompile(`'\s+(.+?)\s+'`)
-	return re.ReplaceAllStringFunc(text, func(match string) string {
-		sub := re.FindStringSubmatch(match)
-		if len(sub) < 2 {
-			return match
+	// Apostrophes within words (don't, I'm) are not quote delimiters.
+	// Only trim complete quote pairs, leaving unmatched quotes untouched.
+	runes := []rune(text)
+	var out strings.Builder
+	start := -1
+	last := 0
+	isWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for i, r := range runes {
+		if r != '\'' {
+			continue
 		}
-		// wrap the inner content tightly with quotes
-		return "'" + strings.TrimSpace(sub[1]) + "'"
-	})
+		previousWord := i > 0 && isWord(runes[i-1])
+		nextWord := i+1 < len(runes) && isWord(runes[i+1])
+		if previousWord && nextWord {
+			continue
+		}
+		if start < 0 {
+			// A trailing possessive apostrophe is not an opening quote.
+			if previousWord {
+				continue
+			}
+			start = i
+			continue
+		}
+		out.WriteString(string(runes[last:start]))
+		out.WriteRune('\'')
+		out.WriteString(strings.TrimSpace(string(runes[start+1 : i])))
+		out.WriteRune('\'')
+		last = i + 1
+		start = -1
+	}
+	out.WriteString(string(runes[last:]))
+	return out.String()
 }
 
 // -------------------------------------------------------
